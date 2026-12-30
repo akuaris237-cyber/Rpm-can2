@@ -1,0 +1,1778 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Buat file proyek Android
+        run: |
+          mkdir -p android
+          cat > android/settings.gradle.kts <<'ENDOFFILE'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "RpmTester"
+          include(":app")
+          ENDOFFILE
+          mkdir -p android
+          cat > android/build.gradle.kts <<'ENDOFFILE'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          ENDOFFILE
+          mkdir -p android
+          cat > android/gradle.properties <<'ENDOFFILE'
+          org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          android.nonTransitiveRClass=true
+          ENDOFFILE
+          mkdir -p android/app
+          cat > android/app/build.gradle.kts <<'ENDOFFILE'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+          
+          android {
+              namespace = "com.example.rpmtester"
+              compileSdk = 34
+          
+              defaultConfig {
+                  applicationId = "com.example.rpmtester"
+                  minSdk = 23
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+          }
+          ENDOFFILE
+          mkdir -p android/app/src/main
+          cat > android/app/src/main/AndroidManifest.xml <<'ENDOFFILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+          
+              <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+              <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+              <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
+                  android:usesPermissionFlags="neverForLocation" />
+              <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+              <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
+          
+              <application
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
+                  android:label="RPM Tester"
+                  android:theme="@android:style/Theme.Material.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:screenOrientation="portrait">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          ENDOFFILE
+          mkdir -p android/app/src/main/res/drawable
+          cat > android/app/src/main/res/drawable/ic_launcher_background.xml <<'ENDOFFILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#000000"
+                  android:pathData="M0,0h108v108h-108z" />
+          </vector>
+          ENDOFFILE
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          base64 -d > android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png <<'ENDOFFILE'
+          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
+          rVtSmpyMxB/jsy5i06rU3apBmL54jhEUFmxNQleKbEFPk8b8WFlBFyhWoq1zZ02ktkToaA8/9WUTsVsFqhdblGne5SlSpMzam8aq
+          vZ61SOfs165T3hRa++ufSUqfzqZbg+L17Hb47YXH1CL+MjbaKVCpjTwrjPXVc54ipa3bEyhoawRDhXafpwmKyQqHbZ43FQoVtwJ6
+          12evmiJUZD/jsoqJcHBsUU9C54rDpn9LFfUqIxP5oxM+j255LU/7G1Yz4iLeKcxRdqa/X7JVvVqDuH28H/rPblyJMO9wFquyRoeR
+          eWZNFcW5lHPjDMYjOb5u5DOcCFzMkeMi/m5C+bNV2Hu9KJIvaXtx4OFVpWLt9alAkWob9PAGoYymHPbjhp/uRZV8JapH7vSRQql1
+          Tc+7h97AmQzlaaeN4kUWzJc65/lkfZrZa24NYaFwgXXylChSvqCWHwt2p/nEVZt5in5g5nJsZJIZi1EsKj/yTbEiAe1NhiHKFeVR
+          /mitR2aMSYzXC03Eg8/QWLBgolYkHBxfPqg1mT6vh0HaIDOlKR47G/ZMOa7SpNYdCb713eKz0bZw4VGsdSOPlRHRmYTxuUxTOVnE
+          260qrAbvVRljYhMY3wQmMGG7BSawObrkInm5iWn3U5lVsVG6Sv3AdJFM8ZnpiWvZD7JfqRJpprNSqaAzgWQqKlnaaOPyeNvxNa4T
+          VslXrT8Ls4H5yDSQUIXNWbnTUY5NdN5601Xm+HTc4lzRoikwrutZyNdWH/KVS/rURr5S+QvOJi7iN26lYy/8b+gImIxO0DCm6GxR
+          p9rCWxi2MCtb1YS9Uq915b3VaDDhlCN0z+SxpNfrFeCequiL9t/UpCbtWLv8os6OnlMNk3Wccg8Ldj9KBe1dubnvft6sS8QxXNEf
+          ph+nNZ443vkr+Z07+Zwt+dRWxcBOnAvmnCZkeqrkLW6i1sx9didMBtrZI26md+aK2jN5tFaupU6VLJpamStSrZdOqD6c+U5OdRue
+          Mnm2BcLWsZvf328ECzZbFFsa38h4prgiCD9XchuPDMvdzXeeXS20JQfHJmWrR4EH468qih2GNzJjTNYJbaTtqCswxlQmNcbkxmvL
+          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
+          ENDOFFILE
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          base64 -d > android/app/src/main/res/drawable-nodpi/logo_header.png <<'ENDOFFILE'
+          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
+          ENDOFFILE
+          mkdir -p android/app/src/main/res/mipmap-anydpi-v26
+          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'ENDOFFILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_background" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          ENDOFFILE
+          mkdir -p android/app/src/main/res/mipmap-anydpi
+          cat > android/app/src/main/res/mipmap-anydpi/ic_launcher.xml <<'ENDOFFILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@drawable/ic_launcher_background" />
+              <item android:drawable="@drawable/ic_launcher_foreground" />
+          </layer-list>
+          ENDOFFILE
+          mkdir -p android/app/src/main/java/com/example/rpmtester
+          cat > android/app/src/main/java/com/example/rpmtester/BleLink.kt <<'ENDOFFILE'
+          package com.example.rpmtester
+          
+          import android.annotation.SuppressLint
+          import android.bluetooth.*
+          import android.bluetooth.le.ScanCallback
+          import android.bluetooth.le.ScanFilter
+          import android.bluetooth.le.ScanResult
+          import android.bluetooth.le.ScanSettings
+          import android.content.Context
+          import android.os.Handler
+          import android.os.Looper
+          import android.os.ParcelUuid
+          import java.util.UUID
+          
+          @SuppressLint("MissingPermission")
+          @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+          class BleLink(private val ctx: Context, private val listener: Listener) {
+          
+              interface Listener {
+                  fun onState(text: String, connected: Boolean)
+                  fun onLine(line: String)
+              }
+          
+              companion object {
+                  val SERVICE: UUID = UUID.fromString("5a1b0001-7c3d-4e2f-9a10-52504d544c01")
+                  val RX: UUID = UUID.fromString("5a1b0002-7c3d-4e2f-9a10-52504d544c01")
+                  val TX: UUID = UUID.fromString("5a1b0003-7c3d-4e2f-9a10-52504d544c01")
+                  val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+              }
+          
+              private val main = Handler(Looper.getMainLooper())
+              private val adapter: BluetoothAdapter? =
+                  (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+          
+              private var gatt: BluetoothGatt? = null
+              private var rx: BluetoothGattCharacteristic? = null
+              private var scanning = false
+              @Volatile private var ready = false
+          
+              private val queue = ArrayDeque<String>()
+              private var pumping = false
+              private val buf = StringBuilder()
+          
+              private val scanTimeout = Runnable {
+                  if (scanning) { stopScan(); state("Tidak ditemukan", false) }
+              }
+          
+              private val scanCb = object : ScanCallback() {
+                  override fun onScanResult(callbackType: Int, result: ScanResult) {
+                      stopScan()
+                      connect(result.device)
+                  }
+                  override fun onScanFailed(errorCode: Int) {
+                      stopScan()
+                      state("Scan gagal ($errorCode)", false)
+                  }
+              }
+          
+              private fun state(t: String, c: Boolean) = main.post { listener.onState(t, c) }
+          
+              fun start() {
+                  val a = adapter
+                  if (a == null || !a.isEnabled) { state("Bluetooth mati", false); return }
+                  disconnect()
+                  val scanner = a.bluetoothLeScanner
+                  if (scanner == null) { state("Scanner tidak tersedia", false); return }
+                  val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(SERVICE)).build()
+                  val st = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+                  scanning = true
+                  state("Mencari RPM-TESTER...", false)
+                  scanner.startScan(listOf(filter), st, scanCb)
+                  main.removeCallbacks(scanTimeout)
+                  main.postDelayed(scanTimeout, 10000)
+              }
+          
+              private fun stopScan() {
+                  if (!scanning) return
+                  scanning = false
+                  main.removeCallbacks(scanTimeout)
+                  try { adapter?.bluetoothLeScanner?.stopScan(scanCb) } catch (_: Exception) {}
+              }
+          
+              private fun connect(dev: BluetoothDevice) {
+                  state("Menyambung...", false)
+                  gatt = dev.connectGatt(ctx, false, gattCb, BluetoothDevice.TRANSPORT_LE)
+              }
+          
+              fun disconnect() {
+                  stopScan()
+                  ready = false
+                  gatt?.disconnect()
+              }
+          
+              private val gattCb = object : BluetoothGattCallback() {
+                  override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+                      if (newState == BluetoothProfile.STATE_CONNECTED) {
+                          if (!g.requestMtu(185)) g.discoverServices()
+                      } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                          ready = false
+                          rx = null
+                          g.close()
+                          if (gatt === g) gatt = null
+                          main.post { queue.clear(); pumping = false }
+                          state("Terputus", false)
+                      }
+                  }
+          
+                  override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+                      g.discoverServices()
+                  }
+          
+                  override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+                      val svc = g.getService(SERVICE)
+                      val tx = svc?.getCharacteristic(TX)
+                      rx = svc?.getCharacteristic(RX)
+                      if (tx == null || rx == null) {
+                          state("Service tidak cocok", false)
+                          g.disconnect()
+                          return
+                      }
+                      g.setCharacteristicNotification(tx, true)
+                      val d = tx.getDescriptor(CCCD)
+                      d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                      g.writeDescriptor(d)
+                  }
+          
+                  override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
+                      ready = true
+                      state("Terhubung", true)
+                      main.post { send("GET") }
+                  }
+          
+                  override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
+                      val s = String(c.value ?: return)
+                      main.post {
+                          buf.append(s)
+                          while (true) {
+                              val i = buf.indexOf("\n")
+                              if (i < 0) break
+                              val line = buf.substring(0, i).trim()
+                              buf.delete(0, i + 1)
+                              if (line.isNotEmpty()) listener.onLine(line)
+                          }
+                      }
+                  }
+              }
+          
+              /** Panggil dari main thread. key != null: perintah antrean dengan awalan sama diganti. */
+              fun send(cmd: String, key: String? = null) {
+                  if (!ready) return
+                  if (key != null) queue.removeAll { it.startsWith(key) }
+                  queue.addLast(cmd)
+                  if (!pumping) { pumping = true; pump() }
+              }
+          
+              private fun pump() {
+                  val c = queue.removeFirstOrNull()
+                  if (c == null) { pumping = false; return }
+                  val ch = rx
+                  val g = gatt
+                  if (ch != null && g != null) {
+                      ch.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+                      ch.value = (c + "\n").toByteArray()
+                      g.writeCharacteristic(ch)
+                  }
+                  main.postDelayed({ pump() }, 35)
+              }
+          }
+          ENDOFFILE
+          mkdir -p android/app/src/main/java/com/example/rpmtester
+          cat > android/app/src/main/java/com/example/rpmtester/GaugeView.kt <<'ENDOFFILE'
+          package com.example.rpmtester
+          
+          import android.content.Context
+          import android.graphics.Canvas
+          import android.graphics.Color
+          import android.graphics.Paint
+          import android.graphics.RectF
+          import android.graphics.Typeface
+          import android.view.View
+          import kotlin.math.abs
+          import kotlin.math.cos
+          import kotlin.math.floor
+          import kotlin.math.min
+          import kotlin.math.roundToInt
+          import kotlin.math.sin
+          
+          /** Jarum analog gaya dasbor mobil. Busur 270 derajat, redline 20% terakhir. */
+          class GaugeView(ctx: Context) : View(ctx) {
+          
+              var maxValue = 100.0
+                  set(v) { field = if (v > 0) v else 1.0; invalidate() }
+              var unit = ""
+                  set(v) { field = v; invalidate() }
+              var title = ""
+                  set(v) { field = v; invalidate() }
+              var chosen = false
+                  set(v) { field = v; invalidate() }
+              var active = false
+                  set(v) { field = v; invalidate() }
+              var hzText = ""
+                  set(v) { field = v; invalidate() }
+          
+              private var target = 0.0
+              private var shown = 0.0
+              private var label = "0"
+              private val d = resources.displayMetrics.density
+          
+              private val face = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+              private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+              private val arcP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                  style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND
+              }
+              private val tickP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                  style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND
+              }
+              private val needleP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                  style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = 0xFFFF3D00.toInt()
+              }
+              private val textP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                  textAlign = Paint.Align.CENTER
+                  typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+              }
+          
+              fun setValue(v: Double) {
+                  target = v
+                  label = v.roundToInt().toString()
+                  invalidate()
+              }
+          
+              private fun fmt(v: Double): String =
+                  if (v == floor(v)) v.toInt().toString() else String.format("%.1f", v)
+          
+              override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                  val s = MeasureSpec.getSize(widthMeasureSpec)
+                  setMeasuredDimension(s, s)
+              }
+          
+              override fun onDraw(c: Canvas) {
+                  val w = width.toFloat()
+                  val cx = w / 2f
+                  val cy = w / 2f
+                  val r = w / 2f - 3f * d
+          
+                  // animasi jarum halus
+                  shown += (target - shown) * 0.25
+                  if (abs(target - shown) > maxValue * 0.002) postInvalidateOnAnimation() else shown = target
+                  val frac = (shown / maxValue).coerceIn(0.0, 1.0).toFloat()
+          
+                  // muka & bingkai (bingkai cyan = kanal terpilih)
+                  face.color = 0xFF10151A.toInt()
+                  c.drawCircle(cx, cy, r, face)
+                  ring.strokeWidth = 3f * d
+                  ring.color = if (chosen) 0xFF00E5FF.toInt() else 0xFF2A3440.toInt()
+                  c.drawCircle(cx, cy, r - 1.5f * d, ring)
+          
+                  // busur
+                  val ar = r * 0.80f
+                  val rect = RectF(cx - ar, cy - ar, cx + ar, cy + ar)
+                  arcP.strokeWidth = 7f * d
+                  arcP.color = 0xFF222B35.toInt()
+                  c.drawArc(rect, 135f, 270f, false, arcP)
+                  arcP.color = 0xFF4A1A1F.toInt()
+                  c.drawArc(rect, 135f + 270f * 0.8f, 270f * 0.2f, false, arcP)
+                  val n = min(frac, 0.8f)
+                  if (n > 0.003f) {
+                      arcP.color = 0xFF00E5FF.toInt()
+                      c.drawArc(rect, 135f, 270f * n, false, arcP)
+                  }
+                  if (frac > 0.8f) {
+                      arcP.color = 0xFFFF1744.toInt()
+                      c.drawArc(rect, 135f + 270f * 0.8f, 270f * (frac - 0.8f), false, arcP)
+                  }
+          
+                  // garis skala & angka
+                  val kMode = maxValue >= 2000
+                  for (i in 0..25) {
+                      val a = Math.toRadians(135.0 + 270.0 * i / 25.0)
+                      val major = i % 5 == 0
+                      val r1 = ar - 9f * d
+                      val r2 = r1 - (if (major) 11f else 5f) * d
+                      tickP.strokeWidth = (if (major) 2f else 1f) * d
+                      tickP.color = if (i >= 20) 0xFFFF5252.toInt() else 0xFF8A97A3.toInt()
+                      c.drawLine(
+                          cx + (r1 * cos(a)).toFloat(), cy + (r1 * sin(a)).toFloat(),
+                          cx + (r2 * cos(a)).toFloat(), cy + (r2 * sin(a)).toFloat(), tickP
+                      )
+                      if (major) {
+                          val rl = r2 - 11f * d
+                          val v = maxValue * i / 25.0
+                          val s = if (kMode) fmt(v / 1000.0) else v.roundToInt().toString()
+                          textP.color = if (i >= 20) 0xFFFF5252.toInt() else 0xFFCFD8DC.toInt()
+                          textP.textSize = 10f * d
+                          c.drawText(
+                              s, cx + (rl * cos(a)).toFloat(),
+                              cy + (rl * sin(a)).toFloat() + 3.5f * d, textP
+                          )
+                      }
+                  }
+                  if (kMode) {
+                      textP.color = 0xFF8A97A3.toInt()
+                      textP.textSize = 9f * d
+                      c.drawText("×1000", cx, cy - 0.44f * r, textP)
+                  }
+          
+                  // lampu output aktif
+                  face.color = if (active) 0xFF00E676.toInt() else 0xFF37474F.toInt()
+                  c.drawCircle(cx, cy - 0.30f * r, 4f * d, face)
+          
+                  // jarum
+                  val na = Math.toRadians(135.0 + 270.0 * frac)
+                  val nr = ar - 16f * d
+                  needleP.strokeWidth = 3.5f * d
+                  c.drawLine(
+                      cx, cy, cx + (nr * cos(na)).toFloat(), cy + (nr * sin(na)).toFloat(), needleP
+                  )
+                  face.color = 0xFF1C2329.toInt()
+                  c.drawCircle(cx, cy, 7f * d, face)
+                  ring.strokeWidth = 2f * d
+                  ring.color = 0xFFFF3D00.toInt()
+                  c.drawCircle(cx, cy, 7f * d, ring)
+          
+                  // angka digital
+                  textP.color = Color.WHITE
+                  textP.textSize = r * 0.30f
+                  c.drawText(label, cx, cy + 0.50f * r, textP)
+                  textP.color = 0xFF00E5FF.toInt()
+                  textP.textSize = 11f * d
+                  c.drawText(if (hzText.isEmpty()) unit else "$unit · $hzText", cx, cy + 0.68f * r, textP)
+                  textP.color = 0xFF8A97A3.toInt()
+                  textP.textSize = 9f * d
+                  c.drawText(title, cx, cy + 0.87f * r, textP)
+              }
+          }
+          ENDOFFILE
+          mkdir -p android/app/src/main/java/com/example/rpmtester
+          cat > android/app/src/main/java/com/example/rpmtester/CanPage.kt <<'ENDOFFILE'
+          package com.example.rpmtester
+          
+          import android.app.Activity
+          import android.graphics.Color
+          import android.graphics.drawable.GradientDrawable
+          import android.text.InputType
+          import android.view.ViewGroup
+          import android.widget.*
+          import org.json.JSONArray
+          import org.json.JSONObject
+          
+          /** Tab CAN: kirim/rekam, setelan ID dan byte, preset per mobil. */
+          class CanPage(
+              private val act: Activity,
+              private val send: (String) -> Unit,
+              private val isConnected: () -> Boolean
+          ) {
+              private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+              private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+              private val CARD = 0xFF151A20.toInt()
+              private val BTN = 0xFF2B3540.toInt()
+              private val ACCENT = 0xFF00E5FF.toInt()
+              private val ACCENT_DARK = 0xFF006978.toInt()
+              private val GREEN = 0xFF00A152.toInt()
+              private val RED = 0xFFD50000.toInt()
+              private val GREY = 0xFF8A97A3.toInt()
+              private val bauds = arrayOf("125", "250", "500", "1000")
+          
+              private lateinit var tvStat: TextView
+              private lateinit var tvRec: TextView
+              private lateinit var spBaud: Spinner
+              private lateinit var etInterval: EditText
+              private val sigId = ArrayList<EditText>()
+              private val sigByte = ArrayList<EditText>()
+              private val sigLen = ArrayList<EditText>()
+              private val sigMul = ArrayList<EditText>()
+              private val sigOff = ArrayList<EditText>()
+              private val sigBe = ArrayList<CheckBox>()
+              private val xId = ArrayList<EditText>()
+              private val xData = ArrayList<EditText>()
+              private lateinit var etName: EditText
+              private lateinit var spPreset: Spinner
+              private var presets = JSONArray()
+              private val store = act.getSharedPreferences("canpresets", Activity.MODE_PRIVATE)
+              private val rec = StringBuilder()
+          
+              private fun dp(v: Int) = (v * act.resources.displayMetrics.density).toInt()
+              private fun toast(t: String) = Toast.makeText(act, t, Toast.LENGTH_SHORT).show()
+              private fun rounded(color: Int) = GradientDrawable().apply {
+                  setColor(color); cornerRadius = dp(12).toFloat()
+              }
+          
+              private fun label(t: String, size: Float = 12f, color: Int = GREY) = TextView(act).apply {
+                  text = t; textSize = size; setTextColor(color)
+              }
+          
+              private fun button(t: String, color: Int, onClick: () -> Unit) = Button(act).apply {
+                  text = t; setTextColor(Color.WHITE); background = rounded(color)
+                  minHeight = dp(48); minimumHeight = dp(48)
+                  setOnClickListener { onClick() }
+              }
+          
+              private fun lp(w: Int, h: Int, weight: Float = 0f, m: Int = 4) =
+                  LinearLayout.LayoutParams(w, h, weight).apply { setMargins(dp(m), dp(m), dp(m), dp(m)) }
+          
+              private fun card(root: LinearLayout, title: String): LinearLayout {
+                  val c = LinearLayout(act).apply {
+                      orientation = LinearLayout.VERTICAL
+                      background = rounded(CARD)
+                      setPadding(dp(12), dp(10), dp(12), dp(12))
+                  }
+                  c.addView(label(title, 14f, ACCENT))
+                  root.addView(c, lp(MATCH, WRAP, 0f, 6))
+                  return c
+              }
+          
+              private fun edit(value: String, type: Int) = EditText(act).apply {
+                  inputType = type; setTextColor(Color.WHITE); setText(value); textSize = 14f
+              }
+          
+              private fun field(row: LinearLayout, name: String, value: String, type: Int): EditText {
+                  val col = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+                  col.addView(label(name, 11f))
+                  val e = edit(value, type)
+                  col.addView(e, lp(MATCH, WRAP, 0f, 0))
+                  row.addView(col, lp(0, WRAP, 1f, 2))
+                  return e
+              }
+          
+              fun build(root: LinearLayout) {
+                  val num = InputType.TYPE_CLASS_NUMBER
+                  val dec = num or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+                  val txt = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+          
+                  val run = card(root, "MODE CAN")
+                  tvStat = label("CAN mati", 13f, Color.WHITE)
+                  run.addView(tvStat, lp(MATCH, WRAP))
+                  val r = LinearLayout(act)
+                  r.addView(button("KIRIM", GREEN) { mode(1) }, lp(0, WRAP, 1f))
+                  r.addView(button("REKAM", ACCENT_DARK) { mode(2) }, lp(0, WRAP, 1f))
+                  r.addView(button("MATI", RED) { mode(0) }, lp(0, WRAP, 1f))
+                  run.addView(r)
+                  run.addView(label("Nilai mengikuti K1/K2 yang ON di tab KONTROL atau SIMULASI. REKAM hanya mendengarkan."))
+          
+                  val bus = card(root, "SETELAN BUS")
+                  bus.addView(label("Kecepatan CAN (kbps)"))
+                  spBaud = Spinner(act)
+                  spBaud.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, bauds)
+                  spBaud.setSelection(2)
+                  bus.addView(spBaud, lp(MATCH, WRAP))
+                  val br = LinearLayout(act)
+                  etInterval = field(br, "Jeda kirim (ms)", "20", num)
+                  bus.addView(br)
+          
+                  val names = arrayOf("SINYAL RPM", "SINYAL KM/H")
+                  val defId = arrayOf("1F9", "280")
+                  val defByte = arrayOf("2", "4")
+                  val defMul = arrayOf("8", "100")
+                  for (i in 0..1) {
+                      val c = card(root, names[i] + " (bawaan hanya contoh)")
+                      val a = LinearLayout(act)
+                      sigId.add(field(a, "ID (hex)", defId[i], txt))
+                      sigByte.add(field(a, "Byte awal 0-7", defByte[i], num))
+                      sigLen.add(field(a, "Panjang 1/2", "2", num))
+                      c.addView(a)
+                      val b = LinearLayout(act)
+                      sigMul.add(field(b, "Pengali", defMul[i], dec))
+                      sigOff.add(field(b, "Offset", "0", dec))
+                      c.addView(b)
+                      val be = CheckBox(act).apply { text = "Byte besar dulu"; setTextColor(Color.WHITE); isChecked = true }
+                      sigBe.add(be)
+                      c.addView(be, lp(MATCH, WRAP))
+                  }
+          
+                  val ex = card(root, "PESAN TAMBAHAN (boleh kosong)")
+                  for (i in 0..3) {
+                      val row = LinearLayout(act)
+                      xId.add(field(row, "ID ${i + 1} (hex)", "", txt))
+                      val col = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+                      col.addView(label("Data hex (maks 16 huruf)", 11f))
+                      val d = edit("", txt)
+                      col.addView(d, lp(MATCH, WRAP, 0f, 0))
+                      xData.add(d)
+                      row.addView(col, lp(0, WRAP, 2.5f, 2))
+                      ex.addView(row)
+                  }
+                  ex.addView(button("KIRIM SETELAN KE ESP32", GREEN) { apply() }, lp(MATCH, WRAP, 0f, 6))
+          
+                  val pc = card(root, "PRESET MOBIL (tersimpan di HP)")
+                  spPreset = Spinner(act)
+                  pc.addView(spPreset, lp(MATCH, WRAP))
+                  etName = edit("", txt).apply { hint = "Nama, contoh: Livina 2012" }
+                  pc.addView(etName, lp(MATCH, WRAP))
+                  val pr = LinearLayout(act)
+                  pr.addView(button("PAKAI", GREEN) { usePreset() }, lp(0, WRAP, 1f))
+                  pr.addView(button("SIMPAN", ACCENT_DARK) { savePreset() }, lp(0, WRAP, 1f))
+                  pr.addView(button("HAPUS", RED) { deletePreset() }, lp(0, WRAP, 1f))
+                  pc.addView(pr)
+          
+                  val rc = card(root, "HASIL REKAMAN")
+                  rc.addView(button("AMBIL HASIL REKAMAN", BTN) {
+                      if (!isConnected()) toast("Hubungkan ke ESP32 dulu")
+                      else { rec.setLength(0); tvRec.text = "Mengambil..."; send("CANLIST") }
+                  }, lp(MATCH, WRAP))
+                  tvRec = label("Tekan REKAM, hidupkan mobil, gas, lalu ambil hasilnya.", 12f, Color.WHITE)
+                  tvRec.setTextIsSelectable(true)
+                  rc.addView(tvRec, lp(MATCH, WRAP))
+          
+                  presets = try { JSONArray(store.getString("list", "[]")) } catch (_: Exception) { JSONArray() }
+                  refreshPresets(0)
+              }
+          
+              private fun mode(m: Int) {
+                  if (!isConnected()) { toast("Hubungkan ke ESP32 dulu"); return }
+                  send("CAN $m")
+              }
+          
+              // ---------- kirim setelan ----------
+              private fun apply() {
+                  if (!isConnected()) { toast("Hubungkan ke ESP32 dulu"); return }
+                  val cmds = ArrayList<String>()
+                  val interval = etInterval.text.toString().trim().toIntOrNull()
+                  if (interval == null) { toast("Isi jeda kirim"); return }
+                  cmds.add("CANCFG ${bauds[spBaud.selectedItemPosition]},$interval")
+                  for (i in 0..1) {
+                      val idText = sigId[i].text.toString().trim()
+                      val id = if (idText.isEmpty()) 0L else idText.toLongOrNull(16)
+                      val start = sigByte[i].text.toString().trim().toIntOrNull()
+                      val len = sigLen[i].text.toString().trim().toIntOrNull()
+                      val mul = sigMul[i].text.toString().trim().toDoubleOrNull()
+                      val off = sigOff[i].text.toString().trim().toDoubleOrNull()
+                      if (id == null || start == null || len == null || mul == null || off == null ||
+                          len !in 1..2 || start < 0 || start + len > 8) {
+                          toast("Periksa isian sinyal " + if (i == 0) "RPM" else "km/h"); return
+                      }
+                      val be = if (sigBe[i].isChecked) 1 else 0
+                      cmds.add("CANSIG $i,${id.toString(16)},$start,$len,$be,$mul,$off")
+                  }
+                  for (i in 0..3) {
+                      val idText = xId[i].text.toString().trim()
+                      val id = if (idText.isEmpty()) 0L else idText.toLongOrNull(16)
+                      val data = xData[i].text.toString().replace(" ", "")
+                      if (id == null || data.length > 16 || data.length % 2 != 0 ||
+                          data.any { Character.digit(it, 16) < 0 }) {
+                          toast("Periksa pesan tambahan ${i + 1}"); return
+                      }
+                      cmds.add("CANX $i,${id.toString(16)},${data.length / 2},$data")
+                  }
+                  for (c in cmds) send(c)
+                  toast("Setelan CAN dikirim")
+              }
+          
+              // ---------- preset ----------
+              private fun edits(): List<EditText> =
+                  listOf(etInterval) + sigId + sigByte + sigLen + sigMul + sigOff + xId + xData
+          
+              private fun persist() = store.edit().putString("list", presets.toString()).apply()
+          
+              private fun refreshPresets(select: Int) {
+                  val names = ArrayList<String>()
+                  for (i in 0 until presets.length()) names.add(presets.getJSONObject(i).getString("name"))
+                  if (names.isEmpty()) names.add("(belum ada preset)")
+                  spPreset.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, names)
+                  if (select >= 0 && select < names.size) spPreset.setSelection(select)
+              }
+          
+              private fun savePreset() {
+                  val name = etName.text.toString().trim()
+                  if (name.isEmpty()) { toast("Isi nama preset"); return }
+                  val values = JSONArray()
+                  for (e in edits()) values.put(e.text.toString())
+                  val o = JSONObject().put("name", name).put("v", values)
+                      .put("baud", spBaud.selectedItemPosition)
+                      .put("be0", sigBe[0].isChecked).put("be1", sigBe[1].isChecked)
+                  var idx = -1
+                  for (i in 0 until presets.length())
+                      if (presets.getJSONObject(i).getString("name") == name) idx = i
+                  if (idx >= 0) presets.put(idx, o) else { presets.put(o); idx = presets.length() - 1 }
+                  persist()
+                  refreshPresets(idx)
+                  toast("Preset tersimpan")
+              }
+          
+              private fun usePreset() {
+                  if (presets.length() == 0) { toast("Belum ada preset"); return }
+                  val o = presets.getJSONObject(spPreset.selectedItemPosition)
+                  val v = o.getJSONArray("v")
+                  for ((i, e) in edits().withIndex()) e.setText(v.optString(i))
+                  spBaud.setSelection(o.optInt("baud", 2))
+                  sigBe[0].isChecked = o.optBoolean("be0", true)
+                  sigBe[1].isChecked = o.optBoolean("be1", true)
+                  etName.setText(o.getString("name"))
+                  // spinner baru diperbarui setelah giliran UI berikutnya
+                  spBaud.post { if (isConnected()) apply() }
+              }
+          
+              private fun deletePreset() {
+                  if (presets.length() == 0) return
+                  val pos = spPreset.selectedItemPosition
+                  val n = JSONArray()
+                  for (i in 0 until presets.length()) if (i != pos) n.put(presets.getJSONObject(i))
+                  presets = n
+                  persist()
+                  refreshPresets(0)
+              }
+          
+              // ---------- data dari ESP32 ----------
+              private fun trim(s: String) = if (s.contains('.')) s.trimEnd('0').trimEnd('.') else s
+          
+              fun onLine(line: String) {
+                  val space = line.indexOf(' ')
+                  val tag = if (space < 0) line else line.substring(0, space)
+                  val p = if (space < 0) emptyList() else line.substring(space + 1).split(",")
+                  if (tag == "CS" && p.size >= 6) {
+                      val m = when (p[0]) { "1" -> "KIRIM"; "2" -> "REKAM"; else -> "MATI" }
+                      val s = when (p[1]) {
+                          "1" -> "bus normal"; "2" -> "tidak ada jawaban (cek kabel/kecepatan)"
+                          "3" -> "gangguan bus"; else -> "-"
+                      }
+                      tvStat.text = "$m · $s\nkirim ${p[2]}, gagal ${p[3]}, terima ${p[4]}, ID ${p[5]}"
+                  } else if (tag == "CANCFG" && p.size >= 2) {
+                      val i = bauds.indexOf(p[0])
+                      if (i >= 0) spBaud.setSelection(i)
+                      etInterval.setText(p[1])
+                  } else if (tag == "CANSIG" && p.size >= 7) {
+                      val i = p[0].toIntOrNull() ?: return
+                      if (i !in 0..1) return
+                      sigId[i].setText(if (p[1] == "0") "" else p[1])
+                      sigByte[i].setText(p[2])
+                      sigLen[i].setText(p[3])
+                      sigBe[i].isChecked = p[4] == "1"
+                      sigMul[i].setText(trim(p[5]))
+                      sigOff[i].setText(trim(p[6]))
+                  } else if (tag == "CANX" && p.size >= 4) {
+                      val i = p[0].toIntOrNull() ?: return
+                      if (i !in 0..3) return
+                      xId[i].setText(if (p[1] == "0") "" else p[1])
+                      xData[i].setText(if (p[1] == "0") "" else p[3])
+                  } else if (tag == "R" && p.size >= 4) {
+                      val mask = p[3].toIntOrNull() ?: 0
+                      val changed = (0..7).filter { (mask shr it) and 1 == 1 }.joinToString(" ")
+                      rec.append("ID ${p[0]}  x${p[1]}\n  data ${p[2].chunked(2).joinToString(" ")}\n")
+                      rec.append("  byte berubah: ${if (changed.isEmpty()) "-" else changed}\n")
+                      tvRec.text = rec.toString()
+                  } else if (tag == "REND") {
+                      tvRec.text = if (rec.isEmpty()) "Tidak ada data terekam." else rec.toString()
+                  }
+              }
+          }
+          ENDOFFILE
+          mkdir -p android/app/src/main/java/com/example/rpmtester
+          cat > android/app/src/main/java/com/example/rpmtester/MainActivity.kt <<'ENDOFFILE'
+          package com.example.rpmtester
+          
+          import android.Manifest
+          import android.app.Activity
+          import android.app.AlertDialog
+          import android.content.pm.PackageManager
+          import android.content.res.ColorStateList
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
+          import android.os.Build
+          import android.os.Bundle
+          import android.text.InputType
+          import android.view.Gravity
+          import android.view.MotionEvent
+          import android.view.View
+          import android.view.ViewGroup
+          import android.view.WindowManager
+          import android.widget.*
+          import org.json.JSONArray
+          import org.json.JSONObject
+          
+          class MainActivity : Activity(), BleLink.Listener {
+          
+              private val BG = 0xFF0B0E11.toInt()
+              private val CARD = 0xFF151A20.toInt()
+              private val BTN = 0xFF2B3540.toInt()
+              private val ACCENT = 0xFF00E5FF.toInt()
+              private val ACCENT_DARK = 0xFF006978.toInt()
+              private val GREEN = 0xFF00A152.toInt()
+              private val RED = 0xFFD50000.toInt()
+              private val GREY = 0xFF8A97A3.toInt()
+              private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+              private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+          
+              private class Ch {
+                  var mode = 0          // kanal 0: 0 = RPM, 1 = FREQ
+                  var out = false
+                  var sweep = false
+                  var pot = 0
+                  var synced = false
+              }
+          
+              private val chs = arrayOf(Ch(), Ch())
+              private var sel = 0
+              private var quickKey = -1
+          
+              private var rpmMax = 10000
+              private var spdMax = 240
+              private var freqMax = 1000
+          
+              private lateinit var ble: BleLink
+              private var connected = false
+          
+              private lateinit var tvStatus: TextView
+              private lateinit var btnConn: Button
+              private lateinit var gauges: Array<GaugeView>
+              private lateinit var outBtns: Array<Button>
+              private lateinit var tvSel: TextView
+              private lateinit var modeRow: LinearLayout
+              private lateinit var tvPot: TextView
+              private lateinit var seek: SeekBar
+              private lateinit var etValue: EditText
+              private lateinit var btnSweep: Button
+              private val modeBtns = ArrayList<Button>()
+              private val quickBtns = ArrayList<Button>()
+              private val tabBtns = ArrayList<Button>()
+              private val pages = ArrayList<View>()
+          
+              private var simOn = false
+              private var simGear = 0
+              private lateinit var simGauges: Array<GaugeView>
+              private lateinit var btnSim: Button
+              private lateinit var seekGas: SeekBar
+              private lateinit var tvGas: TextView
+              private lateinit var chkSpring: CheckBox
+              private val gearBtns = ArrayList<Button>()
+              private lateinit var canPage: CanPage
+              private val simEdits = ArrayList<EditText>()
+          
+              private lateinit var spPreset: Spinner
+              private val cfgEdits = ArrayList<EditText>()
+              private lateinit var chkInv: CheckBox
+              private var presets = JSONArray()
+              private val prefs by lazy { getSharedPreferences("presets", MODE_PRIVATE) }
+          
+              // ---------- helper ----------
+              private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+          
+              private fun rounded(color: Int, radius: Int = 12) = GradientDrawable().apply {
+                  setColor(color); cornerRadius = dp(radius).toFloat()
+              }
+          
+              private fun label(t: String, size: Float, color: Int = Color.WHITE, bold: Boolean = false) =
+                  TextView(this).apply {
+                      text = t; textSize = size; setTextColor(color)
+                      if (bold) setTypeface(typeface, Typeface.BOLD)
+                  }
+          
+              private fun button(t: String, color: Int = BTN, onClick: () -> Unit) = Button(this).apply {
+                  text = t; setTextColor(Color.WHITE); background = rounded(color)
+                  minHeight = dp(48); minimumHeight = dp(48)
+                  setOnClickListener { onClick() }
+              }
+          
+              private fun tint(b: Button, color: Int) { b.background = rounded(color) }
+          
+              private fun lp(w: Int, h: Int, weight: Float = 0f, m: Int = 4) =
+                  LinearLayout.LayoutParams(w, h, weight).apply { setMargins(dp(m), dp(m), dp(m), dp(m)) }
+          
+              private fun maxVal(i: Int) = if (i == 1) spdMax else if (chs[i].mode == 1) freqMax else rpmMax
+              private fun unit(i: Int) = if (i == 1) "km/h" else if (chs[i].mode == 1) "Hz" else "RPM"
+          
+              private fun page(): Pair<ScrollView, LinearLayout> {
+                  val box = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(10), dp(8), dp(10), dp(24))
+                  }
+                  val sv = ScrollView(this).apply { addView(box) }
+                  return Pair(sv, box)
+              }
+          
+              private fun card(): LinearLayout = LinearLayout(this).apply {
+                  orientation = LinearLayout.VERTICAL
+                  background = rounded(CARD, 14)
+                  setPadding(dp(12), dp(10), dp(12), dp(12))
+              }
+          
+              // ---------- UI ----------
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                  window.statusBarColor = BG
+                  window.navigationBarColor = BG
+                  ble = BleLink(this, this)
+          
+                  val outer = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setBackgroundColor(BG)
+                      setPadding(0, dp(8), 0, 0)
+                  }
+          
+                  // --- bar atas ---
+                  val top = LinearLayout(this).apply {
+                      gravity = Gravity.CENTER_VERTICAL
+                      setPadding(dp(14), dp(6), dp(10), dp(2))
+                  }
+                  val titleCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  titleCol.addView(ImageView(this).apply {
+                  setImageResource(R.drawable.logo_header)
+                  adjustViewBounds = true
+                  scaleType = ImageView.ScaleType.FIT_START
+                  contentDescription = "N-CERVIS"
+              }, LinearLayout.LayoutParams(dp(120), WRAP))
+                  tvStatus = label("● Belum terhubung", 12f, GREY)
+                  titleCol.addView(tvStatus)
+                  top.addView(titleCol, lp(0, WRAP, 1f, 0))
+                  btnConn = button("HUBUNGKAN", ACCENT_DARK) { onConnectClick() }
+                  top.addView(btnConn, lp(WRAP, WRAP))
+                  outer.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
+          
+                  // --- tab ---
+                  val tabRow = LinearLayout(this).apply { setPadding(dp(8), dp(4), dp(8), dp(4)) }
+                  val tabNames = arrayOf("KONTROL", "SIMULASI", "CAN", "PRESET", "SETELAN")
+                  for (i in 0..4) {
+                      val b = button(tabNames[i]) { showTab(i) }.apply {
+                          textSize = 10f; minWidth = 0; minimumWidth = 0; setPadding(dp(2), 0, dp(2), 0)
+                      }
+                      tabBtns.add(b)
+                      tabRow.addView(b, lp(0, WRAP, 1f, 3))
+                  }
+                  outer.addView(tabRow, LinearLayout.LayoutParams(MATCH, WRAP))
+          
+                  // --- isi halaman ---
+                  val frame = FrameLayout(this)
+                  val (p1, b1) = page()
+                  val (p2, b2) = page()
+                  val (p3, b3) = page()
+                  val (p4, b4) = page()
+                  val (p5, b5) = page()
+                  canPage = CanPage(this, { cmd -> ble.send(cmd) }, { connected })
+                  canPage.build(b5)
+                  buildControlPage(b1)
+                  buildSimPage(b2)
+                  buildPresetPage(b3)
+                  buildSettingPage(b4)
+                  for (p in listOf(p1, p2, p5, p3, p4)) {
+                      pages.add(p)
+                      frame.addView(p, FrameLayout.LayoutParams(MATCH, MATCH))
+                  }
+                  outer.addView(frame, LinearLayout.LayoutParams(MATCH, 0, 1f))
+          
+                  setContentView(outer)
+                  loadPresets()
+                  showTab(0)
+                  selectChannel(0)
+              }
+          
+              private fun showTab(i: Int) {
+                  for ((k, p) in pages.withIndex()) p.visibility = if (k == i) View.VISIBLE else View.GONE
+                  for ((k, b) in tabBtns.withIndex()) tint(b, if (k == i) ACCENT_DARK else CARD)
+              }
+          
+              private fun buildControlPage(box: LinearLayout) {
+                  // dua jarum
+                  gauges = Array(2) { GaugeView(this) }
+                  val gRow = LinearLayout(this)
+                  for (i in 0..1) {
+                      gauges[i].setOnClickListener { selectChannel(i) }
+                      gRow.addView(gauges[i], lp(0, WRAP, 1f, 2))
+                  }
+                  box.addView(gRow)
+          
+                  // tombol output besar di bawah tiap jarum
+                  val oRow = LinearLayout(this)
+                  outBtns = Array(2) { i ->
+                      button("OUTPUT OFF") {
+                          if (simBlocked()) return@button
+                          chs[i].out = !chs[i].out
+                          ble.send("OUT $i ${if (chs[i].out) 1 else 0}")
+                          refreshUi()
+                      }.apply { minHeight = dp(56); minimumHeight = dp(56); textSize = 15f }
+                  }
+                  for (i in 0..1) oRow.addView(outBtns[i], lp(0, WRAP, 1f, 4))
+                  box.addView(oRow)
+          
+                  box.addView(button("■  STOP SEMUA OUTPUT", RED) {
+                      ble.send("SIM 0"); simOn = false
+                      ble.send("CAN 0")
+                      for (i in 0..1) { chs[i].out = false; ble.send("OUT $i 0") }
+                      refreshUi()
+                  }, lp(MATCH, WRAP, 0f, 4))
+          
+                  // kartu kontrol kanal terpilih
+                  val c = card()
+                  tvSel = label("KANAL 1", 14f, ACCENT, true)
+                  c.addView(tvSel)
+          
+                  modeRow = LinearLayout(this)
+                  val mn = arrayOf("RPM", "FREQ")
+                  for (i in 0..1) {
+                      val b = button(mn[i]) {
+                          if (simBlocked()) return@button
+                          chs[0].mode = i; ble.send("MODE 0 $i"); refreshUi()
+                      }
+                      modeBtns.add(b)
+                      modeRow.addView(b, lp(0, WRAP, 1f))
+                  }
+                  c.addView(modeRow)
+          
+                  c.addView(label("TITIK TES CEPAT", 11f, GREY), lp(MATCH, WRAP, 0f, 6))
+                  val qRow = LinearLayout(this)
+                  for (i in 0..5) {
+                      val b = button("0") {}.apply {
+                          textSize = 12f; minWidth = 0; minimumWidth = 0; setPadding(dp(2), 0, dp(2), 0)
+                      }
+                      quickBtns.add(b)
+                      qRow.addView(b, lp(0, WRAP, 1f, 2))
+                  }
+                  c.addView(qRow)
+          
+                  tvPot = label("Potensio: 0.0%", 13f, GREY)
+                  c.addView(tvPot, lp(MATCH, WRAP, 0f, 6))
+                  seek = SeekBar(this).apply {
+                      max = 1000
+                      progressTintList = ColorStateList.valueOf(ACCENT)
+                      thumbTintList = ColorStateList.valueOf(ACCENT)
+                      setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                          override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
+                              tvPot.text = "Potensio: ${p / 10}.${p % 10}%"
+                              if (fromUser && !simOn) { chs[sel].pot = p; ble.send("POT $sel $p", "POT $sel ") }
+                          }
+                          override fun onStartTrackingTouch(s: SeekBar) {}
+                          override fun onStopTrackingTouch(s: SeekBar) {
+                              if (simOn) { toast("Matikan simulasi dulu (tab SIMULASI)"); return }
+                              chs[sel].pot = s.progress
+                              ble.send("POT $sel ${s.progress}", "POT $sel ")
+                          }
+                      })
+                  }
+                  c.addView(seek, lp(MATCH, WRAP))
+          
+                  val fine = LinearLayout(this)
+                  fine.addView(button("−10") { nudge(-10) }, lp(0, WRAP, 1f))
+                  fine.addView(button("−1") { nudge(-1) }, lp(0, WRAP, 1f))
+                  fine.addView(button("+1") { nudge(1) }, lp(0, WRAP, 1f))
+                  fine.addView(button("+10") { nudge(10) }, lp(0, WRAP, 1f))
+                  c.addView(fine)
+          
+                  val vRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                  etValue = EditText(this).apply {
+                      setTextColor(Color.WHITE); setHintTextColor(0xFF607D8B.toInt())
+                      inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                      hint = "Ketik nilai"
+                  }
+                  vRow.addView(etValue, lp(0, WRAP, 1f))
+                  vRow.addView(button("SET", ACCENT_DARK) { applyTyped() }, lp(WRAP, WRAP))
+                  c.addView(vRow)
+          
+                  btnSweep = button("MANUAL") {
+                      if (simBlocked()) return@button
+                      chs[sel].sweep = !chs[sel].sweep
+                      ble.send("SWEEP $sel ${if (chs[sel].sweep) 1 else 0}")
+                      refreshUi()
+                  }
+                  c.addView(btnSweep, lp(MATCH, WRAP, 0f, 6))
+          
+                  box.addView(c, lp(MATCH, WRAP, 0f, 6))
+              }
+          
+              private fun buildSimPage(box: LinearLayout) {
+                  btnSim = button("▶  MULAI SIMULASI", GREEN) { toggleSim() }.apply {
+                      minHeight = dp(56); minimumHeight = dp(56); textSize = 14f
+                  }
+                  box.addView(btnSim, lp(MATCH, WRAP, 0f, 4))
+          
+                  simGauges = Array(2) { GaugeView(this) }
+                  val gRow = LinearLayout(this)
+                  for (i in 0..1) gRow.addView(simGauges[i], lp(0, WRAP, 1f, 2))
+                  box.addView(gRow)
+          
+                  val c = card()
+                  c.addView(label("GIGI", 13f, ACCENT, true))
+                  val gr = LinearLayout(this)
+                  val gn = arrayOf("N", "1", "2", "3", "4", "5")
+                  for (i in 0..5) {
+                      val b = button(gn[i]) { setGear(i) }.apply {
+                          minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
+                      }
+                      gearBtns.add(b)
+                      gr.addView(b, lp(0, WRAP, 1f, 2))
+                  }
+                  c.addView(gr)
+          
+                  tvGas = label("GAS: 0%", 13f, GREY)
+                  c.addView(tvGas, lp(MATCH, WRAP, 0f, 8))
+                  seekGas = SeekBar(this).apply {
+                      max = 1000
+                      progressTintList = ColorStateList.valueOf(ACCENT)
+                      thumbTintList = ColorStateList.valueOf(ACCENT)
+                      setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                          override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
+                              tvGas.text = "GAS: ${p / 10}%"
+                              if (fromUser) ble.send("GAS $p", "GAS ")
+                          }
+                          override fun onStartTrackingTouch(s: SeekBar) {}
+                          override fun onStopTrackingTouch(s: SeekBar) {
+                              if (chkSpring.isChecked) s.progress = 0
+                              ble.send("GAS ${s.progress}", "GAS ")
+                          }
+                      })
+                  }
+                  c.addView(seekGas, lp(MATCH, dp(48)))
+                  chkSpring = CheckBox(this).apply {
+                      text = "Gas kembali ke 0 saat dilepas"; setTextColor(Color.WHITE); isChecked = true
+                  }
+                  c.addView(chkSpring, lp(MATCH, WRAP))
+          
+                  val gasRow = LinearLayout(this)
+                  val gv = intArrayOf(0, 500, 1000)
+                  val gt = arrayOf("LEPAS GAS", "50%", "FULL")
+                  for (i in 0..2) {
+                      gasRow.addView(button(gt[i]) {
+                          seekGas.progress = gv[i]
+                          ble.send("GAS ${gv[i]}", "GAS ")
+                      }, lp(0, WRAP, 1f))
+                  }
+                  c.addView(gasRow)
+          
+                  val brk = Button(this).apply {
+                      text = "REM (tahan)"; setTextColor(Color.WHITE); background = rounded(RED)
+                      minHeight = dp(56); minimumHeight = dp(56)
+                      setOnTouchListener { _, e ->
+                          when (e.action) {
+                              MotionEvent.ACTION_DOWN -> ble.send("BRK 1")
+                              MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> ble.send("BRK 0")
+                          }
+                          true
+                      }
+                  }
+                  c.addView(brk, lp(MATCH, WRAP, 0f, 8))
+                  box.addView(c, lp(MATCH, WRAP, 0f, 6))
+          
+                  val sc = card()
+                  sc.addView(label("SETELAN SIMULASI", 14f, Color.WHITE, true))
+                  sc.addView(label("Rasio = putaran mesin per 1 putaran roda. Sesuaikan agar cocok dengan motor yang ditiru.", 11f, GREY))
+                  val sn = arrayOf(
+                      "Keliling ban (mm)", "RPM langsam (idle)", "RPM rev limiter",
+                      "Rasio total gigi 1", "Rasio total gigi 2", "Rasio total gigi 3",
+                      "Rasio total gigi 4", "Rasio total gigi 5"
+                  )
+                  for ((i, n) in sn.withIndex()) {
+                      sc.addView(label(n, 12f, GREY), lp(MATCH, WRAP, 0f, 2))
+                      val e = EditText(this).apply {
+                          setTextColor(Color.WHITE)
+                          inputType = if (i >= 3) InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                          else InputType.TYPE_CLASS_NUMBER
+                      }
+                      simEdits.add(e)
+                      sc.addView(e, lp(MATCH, WRAP))
+                  }
+                  sc.addView(button("SIMPAN SETELAN SIMULASI", GREEN) { saveSimCfg() }, lp(MATCH, WRAP, 0f, 6))
+                  box.addView(sc, lp(MATCH, WRAP, 0f, 6))
+              }
+          
+              private fun toggleSim() {
+                  if (!connected) { toast("Hubungkan ke ESP32 dulu"); return }
+                  if (simOn) {
+                      ble.send("SIM 0"); simOn = false
+                      for (i in 0..1) chs[i].out = false
+                  } else {
+                      ble.send("SIM 1"); simOn = true
+                      ble.send("GEAR $simGear")
+                      seekGas.progress = 0
+                      ble.send("GAS 0", "GAS ")
+                      for (i in 0..1) { chs[i].out = true; chs[i].sweep = false }
+                      chs[0].mode = 0
+                  }
+                  refreshUi()
+              }
+          
+              private fun setGear(g: Int) {
+                  simGear = g
+                  ble.send("GEAR $g")
+                  refreshUi()
+              }
+          
+              private fun saveSimCfg() {
+                  val v = simEdits.map { it.text.toString().trim() }
+                  if (v.any { it.isEmpty() }) { toast("Isi semua kolom setelan simulasi"); return }
+                  ble.send("SIMCFG ${v.joinToString(",")}")
+                  simOn = false
+                  toast("Disimpan (simulasi dihentikan)")
+              }
+          
+              private fun buildPresetPage(box: LinearLayout) {
+                  val c = card()
+                  c.addView(label("PRESET", 16f, Color.WHITE, true))
+                  c.addView(label("Menyimpan isi kolom di tab PENGATURAN", 12f, GREY))
+                  spPreset = Spinner(this)
+                  c.addView(spPreset, lp(MATCH, WRAP, 0f, 8))
+                  val row = LinearLayout(this)
+                  row.addView(button("PAKAI", GREEN) { usePreset() }, lp(0, WRAP, 1f))
+                  row.addView(button("SIMPAN BARU", ACCENT_DARK) { savePresetDialog() }, lp(0, WRAP, 1f))
+                  row.addView(button("HAPUS", RED) { deletePreset() }, lp(0, WRAP, 1f))
+                  c.addView(row)
+                  box.addView(c, lp(MATCH, WRAP, 0f, 6))
+              }
+          
+              private fun buildSettingPage(box: LinearLayout) {
+                  val c = card()
+                  c.addView(label("PENGATURAN", 16f, Color.WHITE, true))
+                  val names = arrayOf(
+                      "Pulsa per putaran (0.5–12)", "RPM maks (1000–20000)", "Pulsa per km (100–60000)",
+                      "Km/h maks (20–400)", "Freq maks Hz (100–20000)", "Duty cycle % (10–90)"
+                  )
+                  for ((i, n) in names.withIndex()) {
+                      c.addView(label(n, 12f, GREY), lp(MATCH, WRAP, 0f, 2))
+                      val e = EditText(this).apply {
+                          setTextColor(Color.WHITE)
+                          inputType = if (i == 0) InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                          else InputType.TYPE_CLASS_NUMBER
+                      }
+                      cfgEdits.add(e)
+                      c.addView(e, lp(MATCH, WRAP))
+                  }
+                  chkInv = CheckBox(this).apply {
+                      text = "Polaritas INVERT (diam HIGH, pulsa LOW)"; setTextColor(Color.WHITE)
+                  }
+                  c.addView(chkInv, lp(MATCH, WRAP))
+                  c.addView(button("SIMPAN PENGATURAN", GREEN) { saveCfg() }, lp(MATCH, WRAP, 0f, 6))
+                  c.addView(label("Menyimpan pengaturan mematikan semua output.", 11f, GREY))
+                  box.addView(c, lp(MATCH, WRAP, 0f, 6))
+              }
+          
+              // ---------- kontrol kanal ----------
+              private fun selectChannel(i: Int) {
+                  sel = i
+                  seek.progress = chs[i].pot
+                  refreshUi()
+              }
+          
+              private fun simBlocked(): Boolean {
+                  if (simOn) { toast("Matikan simulasi dulu (tab SIMULASI)"); return true }
+                  return false
+              }
+          
+              private fun setPot(p: Int) {
+                  if (simBlocked()) return
+                  chs[sel].pot = p
+                  seek.progress = p
+                  ble.send("POT $sel $p", "POT $sel ")
+              }
+          
+              private fun nudge(d: Int) = setPot((seek.progress + d).coerceIn(0, 1000))
+          
+              private fun setValue(v: Double) {
+                  val mx = maxVal(sel)
+                  if (v > mx) toast("Melebihi maks ($mx), dibatasi")
+                  setPot(Math.round(v / mx * 1000).toInt().coerceIn(0, 1000))
+              }
+          
+              private fun applyTyped() {
+                  val v = etValue.text.toString().trim().toDoubleOrNull()
+                  if (v == null || v < 0) { toast("Isi angka yang valid"); return }
+                  setValue(v)
+              }
+          
+              private fun refreshUi() {
+                  for (i in 0..1) {
+                      gauges[i].chosen = (i == sel)
+                      gauges[i].active = chs[i].out
+                      gauges[i].maxValue = maxVal(i).toDouble()
+                      gauges[i].unit = unit(i)
+                      gauges[i].title = if (i == 1) "SPEEDO · GPIO26"
+                      else if (chs[0].mode == 1) "FREQ · GPIO25" else "TACHO · GPIO25"
+                      outBtns[i].text = (if (i == 0) "K1 " else "K2 ") + (if (chs[i].out) "● ON" else "OFF")
+                      tint(outBtns[i], if (chs[i].out) GREEN else BTN)
+                  }
+                  for (i in 0..1) {
+                      simGauges[i].maxValue = gauges[i].maxValue
+                      simGauges[i].unit = gauges[i].unit
+                      simGauges[i].title = gauges[i].title
+                      simGauges[i].active = chs[i].out
+                  }
+                  btnSim.text = if (simOn) "■  SIMULASI AKTIF — TEKAN UNTUK MATIKAN" else "▶  MULAI SIMULASI"
+                  tint(btnSim, if (simOn) RED else GREEN)
+                  for ((i, b) in gearBtns.withIndex()) tint(b, if (i == simGear) ACCENT_DARK else BTN)
+                  tvSel.text = if (sel == 0) "KANAL 1 — RPM / FREQ  (GPIO25)" else "KANAL 2 — SPEEDOMETER  (GPIO26)"
+                  modeRow.visibility = if (sel == 0) View.VISIBLE else View.GONE
+                  for ((i, b) in modeBtns.withIndex()) tint(b, if (i == chs[0].mode) ACCENT_DARK else BTN)
+                  btnSweep.text = if (chs[sel].sweep) "SWEEP: NAIK-TURUN OTOMATIS" else "MANUAL (ikut slider)"
+                  tint(btnSweep, if (chs[sel].sweep) ACCENT_DARK else BTN)
+          
+                  val key = sel * 100000 + maxVal(sel) * 4 + chs[sel].mode
+                  if (key != quickKey) {
+                      quickKey = key
+                      val mx = maxVal(sel)
+                      for ((i, b) in quickBtns.withIndex()) {
+                          val v = mx * i / 5
+                          b.text = v.toString()
+                          b.setOnClickListener { setValue(v.toDouble()) }
+                      }
+                      etValue.hint = "Nilai ${unit(sel)} (maks $mx)"
+                  }
+              }
+          
+              // ---------- pengaturan ----------
+              private fun currentCfgString(): String? {
+                  val v = cfgEdits.map { it.text.toString().trim() }
+                  if (v.any { it.isEmpty() }) { toast("Isi semua kolom pengaturan"); return null }
+                  return "${v.joinToString(",")},${if (chkInv.isChecked) 1 else 0}"
+              }
+          
+              private fun saveCfg() {
+                  val c = currentCfgString() ?: return
+                  ble.send("CFG $c")
+                  toast("Disimpan (semua output dimatikan)")
+              }
+          
+              // ---------- preset ----------
+              private fun loadPresets() {
+                  presets = try { JSONArray(prefs.getString("list", "[]")) } catch (_: Exception) { JSONArray() }
+                  refreshSpinner()
+              }
+          
+              private fun persist() = prefs.edit().putString("list", presets.toString()).apply()
+          
+              private fun refreshSpinner(select: Int = -1) {
+                  val names = ArrayList<String>()
+                  for (i in 0 until presets.length()) names.add(presets.getJSONObject(i).getString("name"))
+                  if (names.isEmpty()) names.add("(belum ada preset)")
+                  spPreset.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
+                  if (select in 0 until names.size) spPreset.setSelection(select)
+              }
+          
+              private fun savePresetDialog() {
+                  val c = currentCfgString() ?: return
+                  val input = EditText(this).apply { hint = "Contoh: Vario 125"; setSingleLine() }
+                  AlertDialog.Builder(this)
+                      .setTitle("Nama preset")
+                      .setView(input)
+                      .setNegativeButton("Batal", null)
+                      .setPositiveButton("Simpan") { _, _ ->
+                          val name = input.text.toString().replace(Regex("[\\r\\n]"), " ").trim()
+                          if (name.isEmpty()) { toast("Nama kosong"); return@setPositiveButton }
+                          var idx = -1
+                          for (i in 0 until presets.length())
+                              if (presets.getJSONObject(i).getString("name") == name) idx = i
+                          val o = JSONObject().put("name", name).put("cfg", c)
+                          if (idx >= 0) presets.put(idx, o) else { presets.put(o); idx = presets.length() - 1 }
+                          persist()
+                          refreshSpinner(idx)
+                          toast("Preset \"$name\" tersimpan")
+                      }.show()
+              }
+          
+              private fun usePreset() {
+                  if (presets.length() == 0) { toast("Belum ada preset"); return }
+                  if (!connected) { toast("Hubungkan ke ESP32 dulu"); return }
+                  val o = presets.getJSONObject(spPreset.selectedItemPosition)
+                  ble.send("CFG ${o.getString("cfg")}")
+                  toast("Preset \"${o.getString("name")}\" dipakai (semua output dimatikan)")
+              }
+          
+              private fun deletePreset() {
+                  if (presets.length() == 0) return
+                  val pos = spPreset.selectedItemPosition
+                  val name = presets.getJSONObject(pos).getString("name")
+                  AlertDialog.Builder(this)
+                      .setTitle("Hapus preset \"$name\"?")
+                      .setNegativeButton("Batal", null)
+                      .setPositiveButton("Hapus") { _, _ ->
+                          val n = JSONArray()
+                          for (i in 0 until presets.length()) if (i != pos) n.put(presets.getJSONObject(i))
+                          presets = n
+                          persist()
+                          refreshSpinner()
+                      }.show()
+              }
+          
+              private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
+          
+              // ---------- izin & koneksi ----------
+              private fun needed(): Array<String> =
+                  if (Build.VERSION.SDK_INT >= 31)
+                      arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+                  else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+          
+              private fun onConnectClick() {
+                  if (connected) { ble.disconnect(); return }
+                  val missing = needed().filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+                  if (missing.isEmpty()) ble.start() else requestPermissions(missing.toTypedArray(), 1)
+              }
+          
+              override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+                  super.onRequestPermissionsResult(code, perms, res)
+                  if (res.isNotEmpty() && res.all { it == PackageManager.PERMISSION_GRANTED }) ble.start()
+                  else toast("Izin Bluetooth diperlukan")
+              }
+          
+              override fun onDestroy() {
+                  ble.disconnect()
+                  super.onDestroy()
+              }
+          
+              // ---------- callback BLE (main thread) ----------
+              override fun onState(text: String, connected: Boolean) {
+                  this.connected = connected
+                  tvStatus.text = "● $text"
+                  tvStatus.setTextColor(if (connected) 0xFF00E676.toInt() else GREY)
+                  btnConn.text = if (connected) "PUTUSKAN" else "HUBUNGKAN"
+                  tint(btnConn, if (connected) RED else ACCENT_DARK)
+                  if (!connected) for (c in chs) c.synced = false
+                  if (connected) ble.send("CANGET")
+              }
+          
+              private fun updateCh(i: Int, m: Int, o: Boolean, s: Boolean, v: Double, hz: Double, pot: Int) {
+                  val c = chs[i]
+                  c.mode = m; c.out = o; c.sweep = s
+                  if (!c.synced) {
+                      c.pot = pot.coerceIn(0, 1000); c.synced = true
+                      if (i == sel) seek.progress = c.pot
+                  }
+                  gauges[i].hzText = String.format("%.1f Hz", hz)
+                  gauges[i].setValue(v)
+                  simGauges[i].hzText = gauges[i].hzText
+                  simGauges[i].setValue(v)
+              }
+          
+              override fun onLine(line: String) {
+                  canPage.onLine(line)
+                  if (line.startsWith("ST ")) {
+                      val p = line.substring(3).split(",")
+                      if (p.size < 11) return
+                      val m = p[0].toIntOrNull()?.coerceIn(0, 1) ?: return
+                      updateCh(0, m, p[1] == "1", p[2] == "1",
+                          p[3].toDoubleOrNull() ?: 0.0, p[4].toDoubleOrNull() ?: 0.0, p[5].toIntOrNull() ?: 0)
+                      updateCh(1, 0, p[6] == "1", p[7] == "1",
+                          p[8].toDoubleOrNull() ?: 0.0, p[9].toDoubleOrNull() ?: 0.0, p[10].toIntOrNull() ?: 0)
+                      if (p.size >= 13) {
+                          simOn = p[11] == "1"
+                          simGear = p[12].toIntOrNull()?.coerceIn(0, 5) ?: 0
+                      }
+                      refreshUi()
+                  } else if (line.startsWith("SIMCFG ")) {
+                      val p = line.substring(7).split(",")
+                      if (p.size < 8) return
+                      for (i in 0..7) simEdits[i].setText(if (i >= 3) p[i].trimEnd('0').trimEnd('.') else p[i])
+                  } else if (line.startsWith("CFG ")) {
+                      val p = line.substring(4).split(",")
+                      if (p.size < 7) return
+                      for (i in 0..5) cfgEdits[i].setText(if (i == 0) p[0].trimEnd('0').trimEnd('.') else p[i])
+                      chkInv.isChecked = p[6] == "1"
+                      p[1].toIntOrNull()?.let { rpmMax = it }
+                      p[3].toIntOrNull()?.let { spdMax = it }
+                      p[4].toIntOrNull()?.let { freqMax = it }
+                      refreshUi()
+                  }
+              }
+          }
+          ENDOFFILE
+
+      - name: Build debug APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RPM-Tester-APK
+          path: android/app/build/outputs/apk/debug/*.apk
